@@ -257,6 +257,7 @@
       const el = document.getElementById('hints-overlay');
       el.classList.add('hidden');
       el.style.display = 'none';
+      if (typeof startCalloutSequence === 'function') startCalloutSequence();
     };
     function renderHint() {
       const h = HINTS[hintIdx];
@@ -469,20 +470,20 @@
 
       const compositeRaw = `${seed}|${depth}|${geomSeed}|${finalState}|${nodeWords.join(',')}|${fractions.join(',')}`;
       const hash = await sha256Hex(compositeRaw);
-      const tokenObj = {
+      const qrTokenObj = {
         v: 2,
         seed,
         depth,
         geomSeed,
-        hash: hash.slice(0, 32),
+        hash: hash.slice(0, 24),
         words: nodeWords.slice(0, 6).join('-'),
-        nodeWords,
         state: finalState
       };
-      const tokenStr = btoa(unescape(encodeURIComponent(JSON.stringify(tokenObj))));
+      const tokenStr = btoa(unescape(encodeURIComponent(JSON.stringify(qrTokenObj))));
+      const fullObj = { ...qrTokenObj, nodeWords };
 
-      displayTokenResult(tokenStr, tokenObj);
-      await saveToVault(tokenStr, tokenObj);
+      displayTokenResult(tokenStr, fullObj);
+      await saveToVault(tokenStr, fullObj);
 
       btn.disabled = false;
       btn.textContent = '⚡ Codificar Neurona & Generar Token QR';
@@ -494,7 +495,7 @@
       document.getElementById('seed-words-box').textContent = `Semilla Qwen (${obj.nodeWords?.length || 6} nodos): ${obj.words} | Hash: ${obj.hash}`;
       const qrBox = document.getElementById('qrcode-container');
       qrBox.innerHTML = '';
-      new QRCode(qrBox, { text: tokenStr, width: 160, height: 160 });
+      new QRCode(qrBox, { text: tokenStr, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.L });
     }
 
     window.copyCurrentToken = function() {
@@ -557,7 +558,8 @@
       try {
         const res = await fetch(`${FIREBASE_RTDB}/${currentUser.uid}.json`);
         const data = await res.json();
-        if (Array.isArray(data)) userVault = data;
+        if (Array.isArray(data)) userVault = data.filter(Boolean);
+        else if (data && typeof data === "object") userVault = Object.values(data).filter(Boolean);
         else {
           const local = localStorage.getItem(`nc_vault_${currentUser.uid}`);
           userVault = local ? JSON.parse(local) : [];
@@ -696,5 +698,24 @@
     });
 
   </script>
+
+  <!-- ======================================================= -->
+  <!-- SEQUENTIAL TRANSPARENT CALLOUTS WITH SVG ARROWS         -->
+  <!-- ======================================================= -->
+  <div id="dashboard-callout" class="fixed z-[9990] hidden pointer-events-auto max-w-xs w-72 bg-[#0F172A]/80 backdrop-blur-md border border-cyan-400/60 rounded-2xl p-3.5 shadow-2xl text-white transition-all duration-300">
+    <div class="flex items-start justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+        <h4 id="callout-title" class="text-xs font-extrabold text-cyan-300 uppercase tracking-wider"></h4>
+      </div>
+      <button type="button" onclick="advanceCallout()" class="text-slate-400 hover:text-white font-bold text-sm leading-none cursor-pointer" title="Cerrar">✕</button>
+    </div>
+    <p id="callout-desc" class="text-[11px] text-slate-200 mt-1.5 leading-relaxed"></p>
+    <!-- SVG Arrow -->
+    <svg id="callout-arrow" class="w-8 h-8 text-cyan-400 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" />
+    </svg>
+  </div>
+
 </body>
 </html>
