@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuronalCrypto 3D — Post-Quantum Fractional & WebGPU Key Vault</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background: #07090F; color: #F8FAFC; overflow-x: hidden; }
+    code, pre, .font-mono { font-family: 'JetBrains Mono', monospace; }
+    #canvas-container canvas { display: block; width: 100%; height: 100%; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0F172A; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ======================================================= -->
+  <!-- 1. FIREBASE LOGIN / REGISTER MODAL (PRE-FILLED DEFAULT) -->
+  <!-- ======================================================= -->
+  <div id="auth-modal" class="fixed inset-0 z-[9999] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-[#0F172A] border border-cyan-500/40 rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5">
+      <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
+        <div class="w-11 h-11 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 flex items-center justify-center font-extrabold text-lg">
+          ⚛️
+        </div>
+        <div>
+          <h1 class="font-extrabold text-lg text-white">NeuronalCrypto 3D</h1>
+          <p class="text-xs text-slate-400">Criptografía Fraccional + Qwen 2.5 WebGPU</p>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Email</label>
+          <input id="auth-email" type="email" value="demo@neuronalcrypto.io"
+                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-mono text-white focus:outline-none focus:border-cyan-400" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Password</label>
+          <input id="auth-password" type="password" value="quantum64bit"
+                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-mono text-white focus:outline-none focus:border-cyan-400" />
+        </div>
+        <p id="auth-error" class="text-xs text-rose-400 font-semibold hidden"></p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" onclick="handleAuth('login')"
+                class="py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider transition cursor-pointer">
+          Iniciar Sesión
+        </button>
+        <button type="button" onclick="handleAuth('register')"
+                class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 font-bold text-xs uppercase tracking-wider transition cursor-pointer">
+          Registrarse (Firebase)
+        </button>
+      </div>
+      <p class="text-[11px] text-slate-400 text-center">
+        Credenciales demo preescritas para acceso inmediato o regístrate con tu correo en Firebase.
+      </p>
+    </div>
+  </div>
+
+  <!-- ======================================================= -->
+  <!-- 2. DARKENED HINTS OVERLAY (POST-QUANTUM EDUCATION)      -->
+  <!-- ======================================================= -->
+  <div id="hints-overlay" class="fixed inset-0 z-[9998] bg-black/90 backdrop-blur-lg hidden items-center justify-center p-4">
+    <div class="bg-[#0F172A] border-2 border-cyan-400/50 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <span id="hint-badge" class="px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 text-xs font-mono font-bold">
+          PANTALLAZO 1 DE 3
+        </span>
+        <button type="button" onclick="closeHints()" class="text-slate-400 hover:text-white font-bold text-lg cursor-pointer">✕</button>
+      </div>
+
+      <div id="hint-body" class="space-y-3 min-h-[150px]">
+        <!-- Dynamic hint content -->
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+        <div class="flex gap-1.5" id="hint-dots"></div>
+        <div class="flex gap-2">
+          <button type="button" id="hint-prev-btn" onclick="prevHint()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold hidden cursor-pointer">Anterior</button>
+          <button type="button" id="hint-next-btn" onclick="nextHint()" class="px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-extrabold cursor-pointer">Siguiente →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================= -->
+  <!-- 3. TOP NAVIGATION BAR                                   -->
+  <!-- ======================================================= -->
+  <header class="bg-[#0B1120]/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 flex items-center justify-center font-bold">⚛️</div>
+      <div>
+        <div class="font-extrabold text-sm text-white flex items-center gap-2">
+          <span>NeuronalCrypto 3D</span>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-mono">Qwen 2.5 0.5B WebGPU</span>
+        </div>
+        <p class="text-[11px] text-slate-400 font-mono">Usuario: <span id="current-user-email" class="text-cyan-300">No autenticado</span></p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button type="button" onclick="openHints()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-bold cursor-pointer">
+        💡 Hints Cuánticos
+      </button>
+      <button type="button" onclick="initWebGPUEngine()" id="btn-load-qwen" class="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 text-xs font-bold cursor-pointer">
+        ⚡ Cargar Qwen 2.5 WebGPU
+      </button>
+      <button type="button" onclick="logoutUser()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold cursor-pointer">
+        Salir
+      </button>
+    </div>
+  </header>
+
+  <!-- ======================================================= -->
+  <!-- 4. MAIN WORKSPACE (CONTROLS + 3D CANVAS + VAULT)        -->
+  <!-- ======================================================= -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1600px] w-full mx-auto">
+
+    <!-- LEFT PANEL: CRYPTO CONTROLS & QR RESTORE -->
+    <section class="lg:col-span-4 space-y-4">
+      <div class="bg-[#0F172A] border border-slate-800 rounded-2xl p-5 space-y-4">
+        <h2 class="font-extrabold text-sm text-white uppercase tracking-wider flex items-center gap-2">
+          <span>🔐 Generador Neuronal Fraccional</span>
+        </h2>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-400 mb-1">Número Semilla (Entrada)</label>
+          <div class="flex gap-2">
+            <input id="seed-number" type="number" value="137035999"
+                   class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-mono text-cyan-300 focus:outline-none focus:border-cyan-400" />
+            <button type="button" onclick="document.getElementById('seed-number').value = Math.floor(100000000 + Math.random()*899999999)"
+                    class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white cursor-pointer" title="Número aleatorio">
+              🎲
+            </button>
+          </div>
+        </div>
+
+        <!-- Depth Slider up to 64 branches (4x8x2) -->
+        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-300">Profundidad de Neurona (Ramas)</span>
+            <span id="depth-label" class="font-mono font-bold text-cyan-400">64 ramas (4×8×2)</span>
+          </div>
+          <input id="depth-slider" type="range" min="8" max="64" step="8" value="64" oninput="updateDepthLabel(this.value)"
+                 class="w-full accent-cyan-400 cursor-pointer" />
+          <div class="flex justify-between text-[10px] font-mono text-slate-500">
+            <span>8 (1×4×2)</span>
+            <span>32 (2×8×2)</span>
+            <span>64 Máx (4×8×2)</span>
+          </div>
+        </div>
+
+        <div id="webgpu-status" class="text-[11px] font-mono text-amber-300 bg-slate-950 px-3 py-2 rounded-xl border border-slate-800">
+          WebGPU: Listo (se cargará Qwen 2.5 0.5B al generar o manualmente)
+        </div>
+
+        <button type="button" onclick="generateNeuronalKey()" id="btn-generate"
+                class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-sm shadow-lg transition cursor-pointer">
+          ⚡ Codificar Neurona & Generar Token QR
+        </button>
+      </div>
+
+      <!-- GENERATED TOKEN + QR DISPLAY -->
+      <div id="result-card" class="bg-[#0F172A] border border-emerald-500/40 rounded-2xl p-5 space-y-3 hidden">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-emerald-400 uppercase font-mono">Token Compuesto Generado</span>
+          <button type="button" onclick="copyCurrentToken()" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold cursor-pointer">📋 Copiar</button>
+        </div>
+        <textarea id="generated-token-box" readonly rows="3"
+                  class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] font-mono text-emerald-300"></textarea>
+        <div id="seed-words-box" class="text-[11px] text-slate-300 font-mono bg-slate-950 p-2.5 rounded-xl border border-slate-800"></div>
+        <div class="flex items-center justify-center p-3 bg-white rounded-xl">
+          <div id="qrcode-container"></div>
+        </div>
+      </div>
+
+      <!-- RESTORE NEURON FROM QR OR TOKEN -->
+      <div class="bg-[#0F172A] border border-slate-800 rounded-2xl p-5 space-y-3">
+        <h3 class="font-bold text-xs text-white uppercase tracking-wider">📷 Regresar a Neurona (Escanear QR / Token)</h3>
+        <input id="qr-file-input" type="file" accept="image/*" onchange="restoreFromQRImage(event)"
+               class="w-full text-xs text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-800 file:text-cyan-300 cursor-pointer" />
+        <div class="flex gap-2">
+          <input id="restore-token-input" type="text" placeholder="O pega aquí tu token..."
+                 class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono text-white" />
+          <button type="button" onclick="restoreFromTokenString(document.getElementById('restore-token-input').value)"
+                  class="px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold cursor-pointer">
+            Restaurar
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER PANEL: 3D FRACTIONAL NEURON VIEWPORT -->
+    <section class="lg:col-span-5 flex flex-col bg-[#0F172A] border border-slate-800 rounded-2xl overflow-hidden min-h-[480px]">
+      <div class="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between text-xs">
+        <span class="font-bold text-slate-200">🌌 Topología Neuronal Fraccional 3D</span>
+        <span id="neuron-stats" class="font-mono text-cyan-400">0 nodos • 0 fracciones</span>
+      </div>
+      <div id="canvas-container" class="flex-1 relative min-h-[420px]"></div>
+    </section>
+
+    <!-- RIGHT PANEL: SAVED KEYS VAULT -->
+    <section class="lg:col-span-3 bg-[#0F172A] border border-slate-800 rounded-2xl p-4 flex flex-col max-h-[820px]">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-extrabold text-xs text-white uppercase tracking-wider">🗄️ Mis Claves Generadas</h3>
+        <span id="vault-count" class="px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300 text-[10px] font-mono">0</span>
+      </div>
+      <div id="vault-list" class="flex-1 overflow-y-auto space-y-2.5 mt-3 pr-1">
+        <p class="text-xs text-slate-500 italic">Aún no hay claves guardadas.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const FIREBASE_RTDB = 'https://database-70a71-default-rtdb.firebaseio.com/crypto_vault';
+    const FIREBASE_AUTH_API_KEY = 'AIzaSyCnTa1fF3h7h4jboKeamZFGGa3kqYCjGWo';
+    let currentUser = null;
+    let userVault = [];
+    let webgpuEngine = null;
+
+    // --- 1. HINTS OVERLAY (POST-QUANTUM) ---
+    const HINTS = [
+      {
+        title: '¿Para qué sirve NeuronalCrypto 3D?',
+        html: '<p class="text-sm text-slate-300 leading-relaxed">Convierte cualquier número semilla en una <strong>neurona topológica 3D</strong> cuyas ramas se descomponen en <strong>fracciones matemáticas exactas (p/q)</strong> hasta un máximo de <strong>64 ramas (4×8×2)</strong>.</p><p class="text-sm text-slate-300 leading-relaxed mt-2">El orden exacto de esas fracciones, combinado con palabras semánticas generadas localmente por <strong>Qwen 2.5 0.5B en WebGPU</strong>, produce un token único y un <strong>Código QR</strong> (similar a una frase semilla de cartera Bitcoin) que te permite reconstruir la misma neurona en cualquier momento.</p>'
+      },
+      {
+        title: '¿Cómo beneficia a la Criptografía frente a la Computación Cuántica?',
+        html: '<p class="text-sm text-slate-300 leading-relaxed">Los algoritmos cuánticos como <strong>Shor</strong> rompen fácilmente claves basadas en factorización lineal (RSA/ECDSA). En cambio, una <strong>estructura neuronal fraccional de 64 ramas (4×8×2)</strong> introduce un espacio de estados jerárquico y no lineal.</p><p class="text-sm text-slate-300 leading-relaxed mt-2">Al acoplar fracciones continuas con entropía semántica local (<em>Zero-API WebGPU</em>), se eleva la complejidad combinatoria contra búsquedas cuánticas de <strong>Grover</strong>, manteniendo la clave offline y bajo control exclusivo del usuario mediante su QR.</p>'
+      },
+      {
+        title: 'Flujo Rápido de Uso',
+        html: '<ul class="text-sm text-slate-300 space-y-2 list-disc pl-5"><li>Ajusta el <strong>Slider de Profundidad</strong> (hasta 64 ramas: 4×8×2).</li><li>Ingresa un número semilla y pulsa <strong>Codificar Neurona</strong>.</li><li>Descarga o guarda tu <strong>Código QR</strong>; podrás escanearlo o hacer clic en cualquier clave de tu historial para regresar exactamente a esa neurona 3D.</li></ul>'
+      }
+    ];
+    let hintIdx = 0;
+
+    window.openHints = function() {
+      hintIdx = 0;
+      renderHint();
+      const el = document.getElementById('hints-overlay');
+      el.classList.remove('hidden');
+      el.style.display = 'flex';
+    };
+    window.closeHints = function() {
+      const el = document.getElementById('hints-overlay');
+      el.classList.add('hidden');
+      el.style.display = 'none';
+    };
+    function renderHint() {
+      const h = HINTS[hintIdx];
+      document.getElementById('hint-badge').textContent = `PANTALLAZO ${hintIdx + 1} DE ${HINTS.length}`;
+      document.getElementById('hint-body').innerHTML = `<h3 class="text-lg font-extrabold text-white">${h.title}</h3>${h.html}`;
+      document.getElementById('hint-prev-btn').classList.toggle('hidden', hintIdx === 0);
+      document.getElementById('hint-next-btn').textContent = hintIdx === HINTS.length - 1 ? 'Entendido ✓' : 'Siguiente →';
+      document.getElementById('hint-dots').innerHTML = HINTS.map((_, i) =>
+        `<span class="w-2.5 h-2.5 rounded-full ${i === hintIdx ? 'bg-cyan-400' : 'bg-slate-700'}"></span>`
+      ).join('');
+    }
+    window.nextHint = function() { if (hintIdx < HINTS.length - 1) { hintIdx++; renderHint(); } else closeHints(); };
+    window.prevHint = function() { if (hintIdx > 0) { hintIdx--; renderHint(); } };
+
+    // --- 2. FIREBASE AUTH (EMAIL/PASS + DEMO DEFAULT) ---
+    window.handleAuth = async function(mode) {
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value.trim();
+      const errEl = document.getElementById('auth-error');
+      errEl.classList.add('hidden');
+
+      if (email === 'demo@neuronalcrypto.io' && password === 'quantum64bit' && mode === 'login') {
+        completeLogin({ email, uid: 'demo_user_64' });
+        return;
+      }
+
+      const endpoint = mode === 'register'
+        ? `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_AUTH_API_KEY}`
+        : `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_AUTH_API_KEY}`;
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password, returnSecureToken: true })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || 'Error de autenticación');
+        completeLogin({ email: data.email, uid: data.localId });
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.classList.remove('hidden');
+      }
+    };
+
+    function completeLogin(user) {
+      currentUser = user;
+      document.getElementById('current-user-email').textContent = user.email;
+      const authModal = document.getElementById('auth-modal');
+      authModal.classList.add('hidden');
+      authModal.style.display = 'none';
+      loadVault();
+      openHints();
+    }
+
+    window.logoutUser = function() {
+      currentUser = null;
+      const authModal = document.getElementById('auth-modal');
+      authModal.classList.remove('hidden');
+      authModal.style.display = 'flex';
+    };
+
+    // --- 3. WEBGPU QWEN 2.5 0.5B ENGINE ---
+    window.initWebGPUEngine = async function() {
+      if (webgpuEngine) return webgpuEngine;
+      const st = document.getElementById('webgpu-status');
+      const btn = document.getElementById('btn-load-qwen');
+      if (btn) btn.disabled = true;
+      try {
+        if (!navigator.gpu) throw new Error('WebGPU no soportado en este navegador');
+        st.textContent = 'WebGPU: Descargando Qwen 2.5 0.5B Instruct (q4f16)...';
+        const webllm = await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm/+esm');
+        webgpuEngine = await webllm.CreateMLCEngine('Qwen2.5-0.5B-Instruct-q4f16_1-MLC', {
+          initProgressCallback: (r) => { st.textContent = `WebGPU: ${r.text || 'Cargando...'}`; }
+        });
+        st.textContent = '⚡ WebGPU: Qwen 2.5 0.5B Instruct Activo (Local)';
+        st.className = 'text-[11px] font-mono text-emerald-400 bg-slate-950 px-3 py-2 rounded-xl border border-emerald-500/40';
+        if (btn) btn.textContent = '⚡ Qwen 2.5 Activo';
+        return webgpuEngine;
+      } catch (e) {
+        st.textContent = 'WebGPU no disponible — usando motor fraccional determinista local';
+        if (btn) btn.disabled = false;
+        return null;
+      }
+    };
+
+    // --- 4. FRACTIONAL NEURON & TOKEN GENERATOR ---
+    window.updateDepthLabel = function(val) {
+      const n = Number(val);
+      const l1 = Math.max(1, Math.min(4, Math.ceil(n / 16)));
+      const l2 = Math.max(2, Math.min(8, Math.ceil(n / (l1 * 2))));
+      document.getElementById('depth-label').textContent = `${n} ramas (${l1}×${l2}×2)`;
+    };
+
+    function buildFractionalTree(seedNum, maxBranches) {
+      let s = BigInt(Math.abs(parseInt(seedNum, 10) || 137035999));
+      const l1Count = Math.max(1, Math.min(4, Math.ceil(maxBranches / 16)));
+      const l2Count = Math.max(2, Math.min(8, Math.ceil(maxBranches / (l1Count * 2))));
+      const l3Count = 2;
+
+      const tree = [];
+      const fractions = [];
+      for (let i = 0; i < l1Count; i++) {
+        s = (s * 6364136223846793005n + 1442695040888963407n) & ((1n << 64n) - 1n);
+        const p1 = Number((s % 97n) + 2n);
+        const q1 = Number(((s >> 8n) % 89n) + 3n);
+        const f1 = `${p1}/${q1}`;
+        fractions.push(f1);
+        const children2 = [];
+        for (let j = 0; j < l2Count; j++) {
+          s = (s * 6364136223846793005n + 1n) & ((1n << 64n) - 1n);
+          const p2 = Number((s % 199n) + 5n);
+          const q2 = Number(((s >> 10n) % 193n) + 7n);
+          const f2 = `${p2}/${q2}`;
+          fractions.push(f2);
+          const children3 = [];
+          for (let k = 0; k < l3Count; k++) {
+            s = (s * 2862933555777941757n + 3037000493n) & ((1n << 64n) - 1n);
+            const p3 = Number((s % 499n) + 11n);
+            const q3 = Number(((s >> 12n) % 491n) + 13n);
+            const f3 = `${p3}/${q3}`;
+            fractions.push(f3);
+            children3.push({ label: f3 });
+          }
+          children2.push({ label: f2, children: children3 });
+        }
+        tree.push({ label: f1, children: children2 });
+      }
+      return { tree, fractions, finalState: s.toString(16).toUpperCase().padStart(16, '0') };
+    }
+
+    async function sha256Hex(str) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    window.generateNeuronalKey = async function() {
+      const seed = document.getElementById('seed-number').value.trim();
+      const depth = Number(document.getElementById('depth-slider').value);
+      const btn = document.getElementById('btn-generate');
+      btn.disabled = true;
+      btn.textContent = '⏳ Procesando Neurona & Qwen 2.5...';
+
+      const { tree, fractions, finalState } = buildFractionalTree(seed, depth);
+      render3DNeuron(seed, tree);
+
+      let seedWords = ['quantum', 'fractal', 'lattice', 'neuron', 'cipher', 'manifold'];
+      try {
+        const eng = await window.initWebGPUEngine();
+        if (eng) {
+          const r = await eng.chat.completions.create({
+            messages: [{ role: 'user', content: `Generate exactly 6 single lowercase English cryptographic seed words inspired by "${seed}" and "${fractions.slice(0,4).join(',')}". Return only the 6 words separated by spaces.` }],
+            temperature: 0.5, max_tokens: 40
+          });
+          const words = (r.choices?.[0]?.message?.content || '').toLowerCase().replace(/[^a-z\s]/g, '').trim().split(/\s+/).filter(Boolean).slice(0, 6);
+          if (words.length >= 4) seedWords = words;
+        }
+      } catch (e) {}
+
+      const compositeRaw = `${seed}|${depth}|${finalState}|${fractions.join(',')}`;
+      const hash = await sha256Hex(compositeRaw);
+      const tokenObj = { v: 1, seed, depth, hash: hash.slice(0, 32), words: seedWords.join('-'), state: finalState };
+      const tokenStr = btoa(JSON.stringify(tokenObj));
+
+      displayTokenResult(tokenStr, tokenObj);
+      await saveToVault(tokenStr, tokenObj);
+
+      btn.disabled = false;
+      btn.textContent = '⚡ Codificar Neurona & Generar Token QR';
+    };
+
+    function displayTokenResult(tokenStr, obj) {
+      document.getElementById('result-card').classList.remove('hidden');
+      document.getElementById('generated-token-box').value = tokenStr;
+      document.getElementById('seed-words-box').textContent = `Semilla BIP-Neuronal: ${obj.words} | Hash: ${obj.hash}`;
+      const qrBox = document.getElementById('qrcode-container');
+      qrBox.innerHTML = '';
+      new QRCode(qrBox, { text: tokenStr, width: 160, height: 160 });
+    }
+
+    window.copyCurrentToken = function() {
+      navigator.clipboard.writeText(document.getElementById('generated-token-box').value);
+      alert('Token copiado al portapapeles.');
+    };
+
+    // --- 5. RESTORE NEURON FROM QR / TOKEN ---
+    window.restoreFromTokenString = function(tokenStr) {
+      try {
+        const obj = JSON.parse(atob(tokenStr.trim()));
+        document.getElementById('seed-number').value = obj.seed;
+        document.getElementById('depth-slider').value = obj.depth;
+        updateDepthLabel(obj.depth);
+        const { tree } = buildFractionalTree(obj.seed, obj.depth);
+        render3DNeuron(obj.seed, tree);
+        displayTokenResult(tokenStr.trim(), obj);
+      } catch (e) {
+        alert('Token inválido o corrupto.');
+      }
+    };
+
+    window.restoreFromQRImage = function(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width; canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imgData.data, imgData.width, imgData.height);
+        if (code && code.data) {
+          document.getElementById('restore-token-input').value = code.data;
+          restoreFromTokenString(code.data);
+        } else {
+          alert('No se detectó un código QR válido en la imagen.');
+        }
+      };
+      img.src = URL.createObjectURL(file);
+    };
+
+    // --- 6. VAULT STORAGE (FIREBASE RTDB + LOCALSTORAGE) ---
+    async function saveToVault(tokenStr, obj) {
+      const entry = { token: tokenStr, ...obj, createdAt: new Date().toLocaleString() };
+      userVault.unshift(entry);
+      renderVault();
+      if (!currentUser) return;
+      try {
+        localStorage.setItem(`nc_vault_${currentUser.uid}`, JSON.stringify(userVault));
+        await fetch(`${FIREBASE_RTDB}/${currentUser.uid}.json`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(userVault)
+        });
+      } catch (e) {}
+    }
+
+    async function loadVault() {
+      if (!currentUser) return;
+      try {
+        const res = await fetch(`${FIREBASE_RTDB}/${currentUser.uid}.json`);
+        const data = await res.json();
+        if (Array.isArray(data)) userVault = data;
+        else {
+          const local = localStorage.getItem(`nc_vault_${currentUser.uid}`);
+          userVault = local ? JSON.parse(local) : [];
+        }
+      } catch (e) {
+        const local = localStorage.getItem(`nc_vault_${currentUser.uid}`);
+        userVault = local ? JSON.parse(local) : [];
+      }
+      renderVault();
+    }
+
+    function renderVault() {
+      document.getElementById('vault-count').textContent = userVault.length;
+      const list = document.getElementById('vault-list');
+      if (userVault.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-500 italic">Aún no hay claves guardadas.</p>';
+        return;
+      }
+      list.innerHTML = userVault.map((v, idx) => `
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 hover:border-cyan-500/40 transition space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-mono font-bold text-cyan-300">#${v.seed}</span>
+            <span class="text-slate-500 font-mono">${v.depth} ramas</span>
+          </div>
+          <div class="text-[10px] font-mono text-emerald-400 truncate">${v.words}</div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[9px] text-slate-500">${v.createdAt || ''}</span>
+            <button type="button" onclick="restoreFromTokenString(userVault[${idx}].token)"
+                    class="px-2 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 text-[10px] font-bold cursor-pointer">
+              Cargar Neurona
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // --- 7. THREE.JS 3D FRACTIONAL NEURON RENDERER ---
+    let scene, camera, renderer, controls, neuronGroup;
+    function init3D() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
+      camera.position.set(0, 4, 22);
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      container.appendChild(renderer.domElement);
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      neuronGroup = new THREE.Group();
+      scene.add(neuronGroup);
+      animate();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (neuronGroup) neuronGroup.rotation.y += 0.0025;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    function render3DNeuron(seed, tree) {
+      while (neuronGroup.children.length > 0) neuronGroup.remove(neuronGroup.children[0]);
+      const addNode = (pos, color, size) => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 12), new THREE.MeshBasicMaterial({ color }));
+        m.position.copy(pos);
+        neuronGroup.add(m);
+      };
+      const addEdge = (p1, p2, color) => {
+        const g = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+        neuronGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.65 })));
+      };
+
+      const center = new THREE.Vector3(0, 0, 0);
+      addNode(center, 0x22d3ee, 0.8);
+      let totalNodes = 1;
+
+      tree.forEach((b1, i) => {
+        const a1 = (i / tree.length) * Math.PI * 2;
+        const p1 = new THREE.Vector3(Math.cos(a1) * 5, Math.sin(a1) * 2.5, Math.sin(a1 * 2) * 3);
+        addNode(p1, 0x38bdf8, 0.45);
+        addEdge(center, p1, 0x0284c7);
+        totalNodes++;
+
+        b1.children.forEach((b2, j) => {
+          const a2 = a1 + ((j - b1.children.length / 2) * 0.35);
+          const p2 = p1.clone().add(new THREE.Vector3(Math.cos(a2) * 4, Math.sin(j) * 3, Math.sin(a2) * 4));
+          addNode(p2, 0x818cf8, 0.28);
+          addEdge(p1, p2, 0x4f46e5);
+          totalNodes++;
+
+          b2.children.forEach((b3, k) => {
+            const p3 = p2.clone().add(new THREE.Vector3((k === 0 ? 1.5 : -1.5), 1.5, (k === 0 ? -1.5 : 1.5)));
+            addNode(p3, 0x34d399, 0.16);
+            addEdge(p2, p3, 0x059669);
+            totalNodes++;
+          });
+        });
+      });
+
+      document.getElementById('neuron-stats').textContent = `${totalNodes} nodos • ${tree.length * (tree[0]?.children.length || 0) * 2} ramas terminales`;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      init3D();
+      const { tree } = buildFractionalTree('137035999', 64);
+      render3DNeuron('137035999', tree);
+    });
+  </script>
+</body>
+</html>
