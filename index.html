@@ -393,33 +393,93 @@
       return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
     }
 
+    const NEURON_COLORS = [0x22d3ee, 0xf43f5e, 0x10b981, 0xf59e0b, 0xa855f7, 0x3b82f6, 0xec4899, 0x14b8a6, 0xeab308, 0x8b5cf6];
+    const FALLBACK_WORD_POOL = [
+      'quantum','fractal','lattice','neuron','cipher','manifold','photon','vector','entropy','matrix',
+      'tensor','qubit','vortex','pulsar','nebula','synapse','axon','dendrite','helix','prism',
+      'flux','orbit','zenith','vertex','cipher','radix','prime','kappa','sigma','omega',
+      'delta','gamma','alpha','boson','fermion','quark','gluon','lepton','meson','hadron',
+      'tachyon','neutrino','plasma','corona','aurora','cosmos','eclipse','horizon','singularity','quasar',
+      'ion','anode','cathode','diode','triode','relay','kernel','hash','nonce','token',
+      'shard','vault','key','seed','block','chain','mesh','graph','node','edge'
+    ];
+
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function countTreeNodes(tree) {
+      let c = 1;
+      tree.forEach(b1 => { c++; b1.children.forEach(b2 => { c++; c += b2.children.length; }); });
+      return c;
+    }
+
+    async function fetchQwenNodeWordsJson(totalNodes, seed, fractions) {
+      let words = [];
+      try {
+        const eng = await window.initWebGPUEngine();
+        if (eng) {
+          const prompt = `Genera un JSON válido con un arreglo "palabras" de exactamente ${totalNodes} palabras aleatorias únicas en español o inglés (1 palabra por elemento, sin espacios), inspiradas en criptografía cuántica, ciencia y la semilla "${seed}". Responde SOLO con JSON puro: {"palabras":["p1","p2",...]}`;
+          const r = await eng.chat.completions.create({
+            messages: [
+              { role: 'system', content: 'Responde exclusivamente con JSON válido sin markdown.' },
+              { role: 'user', content: prompt }
+            ],
+            temperature: 0.9,
+            max_tokens: 450
+          });
+          const raw = (r.choices?.[0]?.message?.content || '').trim();
+          const m = raw.match(/\{[\s\S]*\}/);
+          if (m) {
+            const parsed = JSON.parse(m[0]);
+            if (Array.isArray(parsed.palabras)) {
+              words = parsed.palabras.map(w => String(w).trim().split(/\s+/)[0]).filter(Boolean);
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Qwen JSON fallback:', e);
+      }
+
+      const pool = shuffleArray(FALLBACK_WORD_POOL);
+      while (words.length < totalNodes) {
+        words.push(pool[words.length % pool.length] + (words.length >= pool.length ? (words.length + 1) : ''));
+      }
+      return shuffleArray(words.slice(0, totalNodes));
+    }
+
     window.generateNeuronalKey = async function() {
       const seed = document.getElementById('seed-number').value.trim();
       const depth = Number(document.getElementById('depth-slider').value);
       const btn = document.getElementById('btn-generate');
       btn.disabled = true;
-      btn.textContent = '⏳ Procesando Neurona & Qwen 2.5...';
+      btn.textContent = '⏳ Generando Neurona 3D & JSON Qwen 2.5...';
 
       const { tree, fractions, finalState } = buildFractionalTree(seed, depth);
-      render3DNeuron(seed, tree);
+      const totalNodes = countTreeNodes(tree);
+      const nodeWords = await fetchQwenNodeWordsJson(totalNodes, seed, fractions);
+      const geomSeed = Math.floor(Math.random() * 1000000);
 
-      let seedWords = ['quantum', 'fractal', 'lattice', 'neuron', 'cipher', 'manifold'];
-      try {
-        const eng = await window.initWebGPUEngine();
-        if (eng) {
-          const r = await eng.chat.completions.create({
-            messages: [{ role: 'user', content: `Generate exactly 6 single lowercase English cryptographic seed words inspired by "${seed}" and "${fractions.slice(0,4).join(',')}". Return only the 6 words separated by spaces.` }],
-            temperature: 0.5, max_tokens: 40
-          });
-          const words = (r.choices?.[0]?.message?.content || '').toLowerCase().replace(/[^a-z\s]/g, '').trim().split(/\s+/).filter(Boolean).slice(0, 6);
-          if (words.length >= 4) seedWords = words;
-        }
-      } catch (e) {}
+      render3DNeuron(seed, tree, nodeWords, geomSeed);
 
-      const compositeRaw = `${seed}|${depth}|${finalState}|${fractions.join(',')}`;
+      const compositeRaw = `${seed}|${depth}|${geomSeed}|${finalState}|${nodeWords.join(',')}|${fractions.join(',')}`;
       const hash = await sha256Hex(compositeRaw);
-      const tokenObj = { v: 1, seed, depth, hash: hash.slice(0, 32), words: seedWords.join('-'), state: finalState };
-      const tokenStr = btoa(JSON.stringify(tokenObj));
+      const tokenObj = {
+        v: 2,
+        seed,
+        depth,
+        geomSeed,
+        hash: hash.slice(0, 32),
+        words: nodeWords.slice(0, 6).join('-'),
+        nodeWords,
+        state: finalState
+      };
+      const tokenStr = btoa(unescape(encodeURIComponent(JSON.stringify(tokenObj))));
 
       displayTokenResult(tokenStr, tokenObj);
       await saveToVault(tokenStr, tokenObj);
@@ -431,7 +491,7 @@
     function displayTokenResult(tokenStr, obj) {
       document.getElementById('result-card').classList.remove('hidden');
       document.getElementById('generated-token-box').value = tokenStr;
-      document.getElementById('seed-words-box').textContent = `Semilla BIP-Neuronal: ${obj.words} | Hash: ${obj.hash}`;
+      document.getElementById('seed-words-box').textContent = `Semilla Qwen (${obj.nodeWords?.length || 6} nodos): ${obj.words} | Hash: ${obj.hash}`;
       const qrBox = document.getElementById('qrcode-container');
       qrBox.innerHTML = '';
       new QRCode(qrBox, { text: tokenStr, width: 160, height: 160 });
@@ -445,12 +505,12 @@
     // --- 5. RESTORE NEURON FROM QR / TOKEN ---
     window.restoreFromTokenString = function(tokenStr) {
       try {
-        const obj = JSON.parse(atob(tokenStr.trim()));
+        const obj = JSON.parse(decodeURIComponent(escape(atob(tokenStr.trim()))));
         document.getElementById('seed-number').value = obj.seed;
         document.getElementById('depth-slider').value = obj.depth;
         updateDepthLabel(obj.depth);
         const { tree } = buildFractionalTree(obj.seed, obj.depth);
-        render3DNeuron(obj.seed, tree);
+        render3DNeuron(obj.seed, tree, obj.nodeWords || FALLBACK_WORD_POOL, obj.geomSeed || 42);
         displayTokenResult(tokenStr.trim(), obj);
       } catch (e) {
         alert('Token inválido o corrupto.');
@@ -534,13 +594,13 @@
       `).join('');
     }
 
-    // --- 7. THREE.JS 3D FRACTIONAL NEURON RENDERER ---
+    // --- 7. THREE.JS MULTICOLOR 3D FRACTIONAL NEURON RENDERER ---
     let scene, camera, renderer, controls, neuronGroup;
     function init3D() {
       const container = document.getElementById('canvas-container');
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
-      camera.position.set(0, 4, 22);
+      camera.position.set(0, 4, 24);
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       renderer.setSize(container.clientWidth, container.clientHeight);
       container.appendChild(renderer.domElement);
@@ -558,40 +618,69 @@
       renderer.render(scene, camera);
     }
 
-    function render3DNeuron(seed, tree) {
+    function makeWordSprite(text, hexColor) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.font = 'bold 24px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#' + hexColor.toString(16).padStart(6, '0');
+      ctx.fillText(text.slice(0, 14), 128, 38);
+      const tex = new THREE.CanvasTexture(canvas);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(2.8, 0.7, 1);
+      return sp;
+    }
+
+    function render3DNeuron(seed, tree, nodeWords = FALLBACK_WORD_POOL, geomSeed = 42) {
       while (neuronGroup.children.length > 0) neuronGroup.remove(neuronGroup.children[0]);
+      let g = geomSeed || 42;
+      const nextRand = () => { g = (g * 1664525 + 1013904223) % 4294967296; return g / 4294967296; };
+
+      let wordIdx = 0;
       const addNode = (pos, color, size) => {
         const m = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 12), new THREE.MeshBasicMaterial({ color }));
         m.position.copy(pos);
         neuronGroup.add(m);
+        const w = nodeWords[wordIdx % nodeWords.length] || 'node';
+        wordIdx++;
+        const sp = makeWordSprite(w, color);
+        sp.position.copy(pos).add(new THREE.Vector3(0, size + 0.45, 0));
+        neuronGroup.add(sp);
       };
       const addEdge = (p1, p2, color) => {
-        const g = new THREE.BufferGeometry().setFromPoints([p1, p2]);
-        neuronGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.65 })));
+        const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+        neuronGroup.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.75 })));
       };
 
       const center = new THREE.Vector3(0, 0, 0);
-      addNode(center, 0x22d3ee, 0.8);
+      addNode(center, NEURON_COLORS[0], 0.85);
       let totalNodes = 1;
 
       tree.forEach((b1, i) => {
-        const a1 = (i / tree.length) * Math.PI * 2;
-        const p1 = new THREE.Vector3(Math.cos(a1) * 5, Math.sin(a1) * 2.5, Math.sin(a1 * 2) * 3);
-        addNode(p1, 0x38bdf8, 0.45);
-        addEdge(center, p1, 0x0284c7);
+        const c1 = NEURON_COLORS[(i + 1) % NEURON_COLORS.length];
+        const a1 = (i / tree.length) * Math.PI * 2 + nextRand() * 0.9;
+        const r1 = 4.5 + nextRand() * 2.5;
+        const p1 = new THREE.Vector3(Math.cos(a1) * r1, (nextRand() - 0.5) * 5, Math.sin(a1) * r1);
+        addNode(p1, c1, 0.48);
+        addEdge(center, p1, c1);
         totalNodes++;
 
         b1.children.forEach((b2, j) => {
-          const a2 = a1 + ((j - b1.children.length / 2) * 0.35);
-          const p2 = p1.clone().add(new THREE.Vector3(Math.cos(a2) * 4, Math.sin(j) * 3, Math.sin(a2) * 4));
-          addNode(p2, 0x818cf8, 0.28);
-          addEdge(p1, p2, 0x4f46e5);
+          const c2 = NEURON_COLORS[(i + j + 2) % NEURON_COLORS.length];
+          const a2 = a1 + ((j - b1.children.length / 2) * 0.45) + (nextRand() - 0.5) * 0.6;
+          const r2 = 3.2 + nextRand() * 2.0;
+          const p2 = p1.clone().add(new THREE.Vector3(Math.cos(a2) * r2, (nextRand() - 0.5) * 4, Math.sin(a2) * r2));
+          addNode(p2, c2, 0.30);
+          addEdge(p1, p2, c2);
           totalNodes++;
 
           b2.children.forEach((b3, k) => {
-            const p3 = p2.clone().add(new THREE.Vector3((k === 0 ? 1.5 : -1.5), 1.5, (k === 0 ? -1.5 : 1.5)));
-            addNode(p3, 0x34d399, 0.16);
-            addEdge(p2, p3, 0x059669);
+            const c3 = NEURON_COLORS[(i + j + k + 3) % NEURON_COLORS.length];
+            const p3 = p2.clone().add(new THREE.Vector3((nextRand() - 0.5) * 3.2, (nextRand() - 0.5) * 3.2, (nextRand() - 0.5) * 3.2));
+            addNode(p3, c3, 0.18);
+            addEdge(p2, p3, c3);
             totalNodes++;
           });
         });
@@ -603,8 +692,9 @@
     window.addEventListener('DOMContentLoaded', () => {
       init3D();
       const { tree } = buildFractionalTree('137035999', 64);
-      render3DNeuron('137035999', tree);
+      render3DNeuron('137035999', tree, shuffleArray(FALLBACK_WORD_POOL), 12345);
     });
+
   </script>
 </body>
 </html>
