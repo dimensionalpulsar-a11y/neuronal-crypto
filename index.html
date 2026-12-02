@@ -495,7 +495,13 @@
     function displayTokenResult(tokenStr, obj) {
       document.getElementById('result-card').classList.remove('hidden');
       document.getElementById('generated-token-box').value = tokenStr;
-      document.getElementById('seed-words-box').textContent = `Semilla Qwen (${obj.nodeWords?.length || 6} nodos): ${obj.words} | Hash: ${obj.hash}`;
+      const allKeywords = (obj.nodeWords && obj.nodeWords.length) ? obj.nodeWords.join(', ') : (obj.words || '');
+      document.getElementById('seed-words-box').innerHTML = `
+        <div class="space-y-1">
+          <div><span class="text-cyan-300 font-bold">Palabras clave (${obj.nodeWords?.length || 6} nodos):</span> ${allKeywords}</div>
+          <div class="text-[10px] text-amber-300 font-semibold">Complejidad: 256-bit SHA-256 (128-bit Post-Cuantico Grover) &bull; Profundidad ${obj.depth || 64} ramas &bull; Base64 (${tokenStr.length} chars)</div>
+          <div class="text-[10px] text-slate-400 break-all">Hash: ${obj.hash}</div>
+        </div>`;
       const qrBox = document.getElementById('qrcode-container');
       qrBox.innerHTML = '';
       new QRCode(qrBox, { text: tokenStr, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.L });
@@ -561,20 +567,21 @@
       try {
         const res = await fetch(`${FIREBASE_RTDB}/${currentUser.uid}.json`);
         const data = await res.json();
-        if (Array.isArray(data)) userVault = data.filter(Boolean);
-        else if (data && typeof data === "object") userVault = Object.values(data).filter(Boolean);
+        if (Array.isArray(data)) userVault = data.filter(v => v && v.seed !== undefined && v.seed !== null && v.token);
+        else if (data && typeof data === "object") userVault = Object.values(data).filter(v => v && v.seed !== undefined && v.seed !== null && v.token);
         else {
           const local = localStorage.getItem(`nc_vault_${currentUser.uid}`);
-          userVault = local ? JSON.parse(local) : [];
+          userVault = local ? JSON.parse(local).filter(v => v && v.seed !== undefined && v.seed !== null && v.token) : [];
         }
       } catch (e) {
         const local = localStorage.getItem(`nc_vault_${currentUser.uid}`);
-        userVault = local ? JSON.parse(local) : [];
+        userVault = local ? JSON.parse(local).filter(v => v && v.seed !== undefined && v.seed !== null && v.token) : [];
       }
       renderVault();
     }
 
     function renderVault() {
+      userVault = userVault.filter(v => v && v.seed !== undefined && v.seed !== null && v.token);
       document.getElementById('vault-count').textContent = userVault.length;
       const list = document.getElementById('vault-list');
       if (userVault.length === 0) {
